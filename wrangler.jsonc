@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ai-retirement-action-plan",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-05-22",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ai-retirement-action-plan-db",
+      "database_id": "5732acd2-7a4a-4ed0-8660-181b529c6c1e",
+      "migrations_dir": "./drizzle"
+    }
+  ],
+  "vars": {
+    "OPENAI_MODEL": "gpt-5.6-luna"
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  }
+}

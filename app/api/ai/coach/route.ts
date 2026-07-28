@@ -2,22 +2,18 @@ import { env } from "cloudflare:workers";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { aiUsage } from "../../../../db/schema";
-import { getChatGPTUser } from "../../../chatgpt-auth";
-
-type RuntimeEnv = {
-  OPENAI_API_KEY?: string;
-  OPENAI_MODEL?: string;
-};
+import { getPublicSession } from "../../../public-session";
 
 const MAX_BODY_BYTES = 48_000;
 
 export async function POST(request: Request) {
-  const user = await getChatGPTUser();
-  if (!user) return Response.json({ error: "AI 가이드는 로그인 후 사용할 수 있습니다." }, { status: 401 });
+  const session = await getPublicSession();
+  if (!session) return Response.json({ error: "AI 가이드는 클라우드 세션이 준비된 후 사용할 수 있습니다." }, { status: 401 });
   if (!sameOrigin(request)) return Response.json({ error: "허용되지 않은 요청입니다." }, { status: 403 });
 
-  const runtime = env as unknown as RuntimeEnv;
-  const apiKey = runtime.OPENAI_API_KEY?.trim();
+  const keyValue = Reflect.get(env, "OPENAI_API_KEY");
+  const modelValue = Reflect.get(env, "OPENAI_MODEL");
+  const apiKey = typeof keyValue === "string" ? keyValue.trim() : "";
   if (!apiKey) {
     return Response.json(
       { error: "현재 AI 가이드 기능이 연결되지 않았습니다. 직접 입력 기능과 기본 템플릿은 계속 사용할 수 있습니다." },
@@ -25,7 +21,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const allowed = await consumeRateLimit(user.email);
+  const allowed = await consumeRateLimit(session.ownerKey);
   if (!allowed) {
     return Response.json(
       { error: "시간당 AI 가이드 사용 한도에 도달했습니다. 잠시 후 다시 시도하거나 직접 작성해주세요." },
@@ -57,7 +53,7 @@ export async function POST(request: Request) {
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        model: runtime.OPENAI_MODEL?.trim() || "gpt-5.6-luna",
+        model: typeof modelValue === "string" ? (modelValue.trim() || "gpt-5.6-luna") : "gpt-5.6-luna",
         instructions:
           "당신은 AI 초보자가 자신의 경험으로 작은 AI 서비스를 만들고 단계적으로 은퇴를 준비하도록 돕는 현실적인 한국어 코치다. 사용자가 제공한 사실만 사용한다. 수익을 보장하지 않는다. 의료, 법률, 세무, 투자, 퇴직 판단은 전문가 확인을 안내한다. 답변은 1) 현재 입력에서 확인되는 점 2) 빠진 가정이나 확인 질문 3) 오늘 할 행동 1~3개의 순서로 짧고 구체적으로 작성한다.",
         input: inputText,

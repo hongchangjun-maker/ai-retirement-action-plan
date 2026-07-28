@@ -5,12 +5,12 @@ import test from "node:test";
 const root = new URL("../", import.meta.url);
 
 test("ships the AI retirement planner product surface", async () => {
-  const [page, planner, data, layout, hosting] = await Promise.all([
+  const [page, planner, data, layout, wrangler] = await Promise.all([
     readFile(new URL("app/page.tsx", root), "utf8"),
     readFile(new URL("app/planner-app.tsx", root), "utf8"),
     readFile(new URL("app/planner-data.ts", root), "utf8"),
     readFile(new URL("app/layout.tsx", root), "utf8"),
-    readFile(new URL(".openai/hosting.json", root), "utf8"),
+    readFile(new URL("wrangler.jsonc", root), "utf8"),
   ]);
 
   assert.match(page, /PlannerApp/);
@@ -20,7 +20,7 @@ test("ships the AI retirement planner product surface", async () => {
   assert.match(planner, /PDF로 인쇄/);
   assert.match(data, /id:20/);
   assert.match(layout, /AI 은퇴 실행계획/);
-  assert.match(hosting, /"d1": "DB"/);
+  assert.match(wrangler, /"binding": "DB"/);
   await access(new URL("dist/server/index.js", root));
   await access(new URL("public/og.png", root));
 });
@@ -33,7 +33,7 @@ test("keeps AI keys server-side and protects durable writes", async () => {
   assert.match(coach, /OPENAI_API_KEY/);
   assert.match(coach, /api\.openai\.com\/v1\/responses/);
   assert.match(coach, /store: false/);
-  assert.match(planRoute, /getChatGPTUser/);
+  assert.match(planRoute, /getPublicSession/);
   assert.match(planRoute, /sameOrigin/);
   assert.match(planRoute, /MAX_PLAN_BYTES/);
 });

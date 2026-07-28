@@ -9,7 +9,7 @@
 - 월생활비, 안전여유, 반복수익, 고객당 순수익 기반 은퇴 계산기
 - 실행과제 캘린더와 상태관리
 - 최종 마스터플랜 자동 조합, 인쇄/PDF, TXT, JSON 백업
-- ChatGPT 인증 헤더 기반 사용자 구분
+- 가입 없는 익명 보안 세션과 HttpOnly 쿠키
 - Cloudflare D1 사용자별 계획 저장
 - OpenAI Responses API 기반 선택적 AI 코치
 - AI 미연결 상태의 명확한 안내와 직접 작성 모드
@@ -24,7 +24,7 @@ npm ci
 npm run dev
 ```
 
-로컬 미리보기에는 Sites 인증 헤더가 없으므로 기기 초안 모드로 작동합니다. 배포 환경에서는 인증된 이메일을 기준으로 D1에 분리 저장합니다.
+앱은 처음 접속한 브라우저에 익명 보안 세션을 발급하고 D1에 해시만 저장합니다. 쿠키가 차단되거나 D1을 사용할 수 없으면 기기 초안 모드로 전환됩니다. 다른 브라우저로 이전하거나 쿠키 삭제 후 복구하는 기능은 제공하지 않습니다.
 
 ## 환경 변수
 
@@ -33,7 +33,6 @@ npm run dev
 ```text
 OPENAI_API_KEY=server-secret
 OPENAI_MODEL=gpt-5.6-luna
-ADMIN_EMAILS=operator@example.com
 ```
 
 `OPENAI_API_KEY`가 없으면 AI 버튼은 비활성화되고 나머지 기능은 정상 작동합니다.
@@ -46,7 +45,18 @@ Drizzle 스키마는 `db/schema.ts`, 배포 마이그레이션은 `drizzle/`에 
 npm run db:generate
 ```
 
-Sites 배포 시 논리 바인딩 `DB`가 실제 D1 리소스에 연결됩니다.
+`wrangler.jsonc`의 `DB` 바인딩이 전용 D1 데이터베이스에 연결됩니다.
+
+## Cloudflare 배포
+
+```powershell
+npm run cf:types
+npm run build
+npm run cf:check
+npm run deploy:cf
+```
+
+최초 배포 전에는 `wrangler d1 migrations apply ai-retirement-action-plan-db --remote`로 원격 마이그레이션을 적용합니다.
 
 ## 검증
 

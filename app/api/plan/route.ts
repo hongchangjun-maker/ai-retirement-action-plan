@@ -1,22 +1,22 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { retirementPlans } from "../../../db/schema";
-import { getChatGPTUser } from "../../chatgpt-auth";
+import { getPublicSession } from "../../public-session";
 
 export const dynamic = "force-dynamic";
 
 const MAX_PLAN_BYTES = 512_000;
 
 export async function GET() {
-  const user = await getChatGPTUser();
-  if (!user) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
+  const session = await getPublicSession();
+  if (!session) return Response.json({ error: "클라우드 세션이 필요합니다." }, { status: 401 });
 
   try {
     const db = getDb();
     const [row] = await db
       .select({ planJson: retirementPlans.planJson })
       .from(retirementPlans)
-      .where(eq(retirementPlans.userEmail, user.email))
+      .where(eq(retirementPlans.userEmail, session.ownerKey))
       .limit(1);
 
     return Response.json({ plan: row ? JSON.parse(row.planJson) : null });
@@ -29,8 +29,8 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
-  const user = await getChatGPTUser();
-  if (!user) return Response.json({ error: "로그인이 필요합니다." }, { status: 401 });
+  const session = await getPublicSession();
+  if (!session) return Response.json({ error: "클라우드 세션이 필요합니다." }, { status: 401 });
   if (!sameOrigin(request)) return Response.json({ error: "허용되지 않은 요청입니다." }, { status: 403 });
 
   const contentLength = Number(request.headers.get("content-length") || 0);
@@ -48,7 +48,7 @@ export async function PUT(request: Request) {
     const db = getDb();
     await db
       .insert(retirementPlans)
-      .values({ userEmail: user.email, planJson })
+      .values({ userEmail: session.ownerKey, planJson })
       .onConflictDoUpdate({
         target: retirementPlans.userEmail,
         set: { planJson, updatedAt: new Date().toISOString() },

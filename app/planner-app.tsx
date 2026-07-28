@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { chapters, roadmapLabels, serviceTemplates, type ChapterField } from "./planner-data";
 
-type User = { email: string; displayName: string } | null;
 type View = "dashboard" | "chapter" | "projects" | "calculator" | "calendar" | "report" | "admin";
 type PlanState = {
   version: number;
@@ -40,30 +39,36 @@ const won = (value: number) => `${Math.round(value).toLocaleString("ko-KR")}만�
 const today = () => new Date().toISOString().slice(0, 10);
 const safeNumber = (value?: string) => Number(value || 0) || 0;
 
-export function PlannerApp({ user }: { user: User }) {
+export function PlannerApp() {
   const [view, setView] = useState<View>("dashboard");
   const [chapterId, setChapterId] = useState(1);
   const [plan, setPlan] = useState<PlanState>(emptyPlan);
   const [saveState, setSaveState] = useState<"idle"|"saving"|"saved"|"error">("idle");
   const [toast, setToast] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [cloudReady, setCloudReady] = useState(false);
+  const [storageError, setStorageError] = useState(false);
   const [aiStatus, setAiStatus] = useState<{ connected: boolean; model?: string }>({ connected:false });
 
   useEffect(() => {
     let alive = true;
     async function load() {
       try {
-        if (user) {
+        const sessionResponse = await fetch("/api/session", { method:"POST" });
+        if (sessionResponse.ok) {
+          if (alive) setCloudReady(true);
           const response = await fetch("/api/plan", { cache:"no-store" });
           if (response.ok) {
             const data = await response.json() as { plan?: PlanState };
             if (alive && data.plan) setPlan({ ...emptyPlan, ...data.plan });
           }
         } else {
+          if (alive) setStorageError(true);
           const draft = window.localStorage.getItem("ai-retirement-preview-draft");
           if (draft && alive) setPlan({ ...emptyPlan, ...JSON.parse(draft) });
         }
       } catch {
+        if (alive) setStorageError(true);
         setToast("저장된 계획을 불러오지 못했습니다. 새 계획으로 시작합니다.");
       } finally {
         if (alive) setLoaded(true);
@@ -75,7 +80,7 @@ export function PlannerApp({ user }: { user: User }) {
       .then(status => setAiStatus(status))
       .catch(() => undefined);
     return () => { alive = false; };
-  }, [user]);
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -130,7 +135,7 @@ export function PlannerApp({ user }: { user: User }) {
     setSaveState("saving");
     const stamped = { ...nextPlan, updatedAt: new Date().toISOString() };
     try {
-      if (user) {
+      if (cloudReady) {
         const response = await fetch("/api/plan", {
           method:"PUT", headers:{ "content-type":"application/json" }, body:JSON.stringify({ plan:stamped }),
         });
@@ -140,7 +145,7 @@ export function PlannerApp({ user }: { user: User }) {
       }
       setPlan(stamped);
       setSaveState("saved");
-      setToast(user ? "계획을 안전하게 저장했습니다." : "이 기기에 미리보기 초안을 저장했습니다.");
+      setToast(cloudReady ? "계획을 익명 클라우드에 저장했습니다." : "이 기기에 임시 초안을 저장했습니다.");
     } catch {
       setSaveState("error");
       setToast("저장하지 못했습니다. 입력 내용은 현재 화면에 남아 있습니다.");
@@ -211,20 +216,21 @@ export function PlannerApp({ user }: { user: User }) {
           <div className="topbar-title">{view==="chapter" ? `${chapterId}장 · ${currentChapter.phase}` : navItems.find(n=>n.view===view)?.label}</div>
           <div className="topbar-actions">
             <span className={`badge ${aiStatus.connected?"badge-green":"badge-gold"}`}>AI {aiStatus.connected?"연결됨":"선택 기능"}</span>
-            <div className="identity">{user ? <><b>{user.displayName}</b><br/>클라우드 저장</> : <><b>미리보기 모드</b><br/>이 기기에만 저장</>}</div>
-            <div className="avatar" aria-hidden="true">{(user?.displayName || "나").slice(0,1).toUpperCase()}</div>
+            <div className="identity">{cloudReady ? <><b>익명 사용자</b><br/>D1 클라우드 저장</> : <><b>임시 모드</b><br/>이 기기에만 저장</>}</div>
+            <div className="avatar" aria-hidden="true">나</div>
           </div>
         </header>
 
         <div className="content">
-          {!user && <div className="notice"><span>ⓘ</span><div><strong>미리보기 모드입니다</strong>현재 입력은 이 브라우저에만 저장됩니다. 배포된 앱에서 인증되면 사용자별 D1 데이터베이스에 분리 저장됩니다.</div></div>}
+          {cloudReady ? <div className="notice"><span>ⓘ</span><div><strong>익명 클라우드 저장이 준비되었습니다</strong>가입 없이 이 브라우저의 보안 쿠키로 계획을 구분합니다. 다른 브라우저에서는 이어서 볼 수 없으며 쿠키를 삭제하면 복구할 수 없습니다.</div></div> :
+          <div className="notice"><span>!</span><div><strong>{storageError?"클라우드 저장을 준비하지 못했습니다":"클라우드 저장을 준비하는 중입니다"}</strong>현재 입력은 이 기기에 임시 저장됩니다. 새로고침 후 다시 연결을 시도할 수 있습니다.</div></div>}
           {view==="dashboard" && <Dashboard plan={plan} progress={progress} readiness={readiness} targetIncome={targetIncome} automation={automation} openChapter={openChapter} navigate={navigate} updateProfile={updateProfile} />}
           {view==="chapter" && <ChapterView chapter={currentChapter} values={chapterValues} checks={currentChecks} saveState={saveState} aiStatus={aiStatus} updateField={updateField} toggleCheck={toggleCheck} savePlan={()=>savePlan()} completeChapter={completeChapter} prev={()=>openChapter(Math.max(1,chapterId-1))} />}
           {view==="projects" && <Projects plan={plan} patchPlan={patchPlan} addTemplateProject={addTemplateProject} savePlan={()=>savePlan()} />}
           {view==="calculator" && <Calculator targetIncome={targetIncome} living={living} irregular={irregular} safety={safety} recurring={recurring} pension={pension} perCustomer={perCustomer} retirementNeed={retirementNeed} customerCount={customerCount} subscription={subscription} updateChapter={(chapter,key,value)=>patchPlan(p=>({...p,chapterInputs:{...p.chapterInputs,[chapter]:{...(p.chapterInputs[chapter]??{}),[key]:value}}}))} />}
           {view==="calendar" && <Calendar plan={plan} patchPlan={patchPlan} addTask={addTask} savePlan={()=>savePlan()} />}
           {view==="report" && <Report plan={plan} retirementNeed={retirementNeed} customerCount={customerCount} readiness={readiness} downloadPlan={downloadPlan} />}
-          {view==="admin" && <Admin aiStatus={aiStatus} user={user} progress={progress} plan={plan} />}
+          {view==="admin" && <Admin aiStatus={aiStatus} cloudReady={cloudReady} progress={progress} plan={plan} />}
         </div>
       </main>
 
@@ -418,15 +424,24 @@ function Report({plan,retirementNeed,customerCount,readiness,downloadPlan}:{plan
   </>;
 }
 
-function Admin({aiStatus,user,progress,plan}:{aiStatus:{connected:boolean;model?:string};user:User;progress:number;plan:PlanState}) {
+function Admin({aiStatus,cloudReady,progress,plan}:{aiStatus:{connected:boolean;model?:string};cloudReady:boolean;progress:number;plan:PlanState}) {
+  const [deleting,setDeleting]=useState(false);
+  async function deleteCloudData() {
+    if (!window.confirm("이 브라우저와 연결된 모든 클라우드 계획을 영구 삭제할까요? 삭제 후 복구할 수 없습니다.")) return;
+    setDeleting(true);
+    const response=await fetch("/api/account",{method:"DELETE"});
+    if(response.ok){window.localStorage.removeItem("ai-retirement-preview-draft");window.location.reload();}
+    else{setDeleting(false);window.alert("데이터를 삭제하지 못했습니다. 잠시 후 다시 시도해주세요.");}
+  }
   return <>
-    <div className="chapter-hero"><div><span className="eyebrow">OPERATION CENTER</span><h1>운영 상태와<br/>데이터 관리</h1><p>브라우저에 비밀키를 입력하지 않습니다. AI 키와 관리자 허용목록은 서버 환경에서만 설정합니다.</p></div><div className="chapter-index">⚙</div></div>
+    <div className="chapter-hero"><div><span className="eyebrow">OPERATION CENTER</span><h1>운영 상태와<br/>데이터 관리</h1><p>브라우저에 비밀키를 입력하지 않습니다. AI 키는 Cloudflare 서버 비밀값으로만 설정합니다.</p></div><div className="chapter-index">⚙</div></div>
     <div className="grid grid-2">
-      <div className="card"><h2>서비스 연결 상태</h2><div className="admin-status"><span>사용자 인증</span><span className={`badge ${user?"badge-green":"badge-gold"}`}>{user?"연결됨":"미리보기"}</span></div><div className="admin-status"><span>사용자별 데이터 저장</span><span className={`badge ${user?"badge-green":"badge-gold"}`}>{user?"D1 사용":"기기 초안"}</span></div><div className="admin-status"><span>AI 코치</span><span className={`badge ${aiStatus.connected?"badge-green":"badge-gold"}`}>{aiStatus.connected?aiStatus.model||"연결됨":"연결 안 됨"}</span></div></div>
+      <div className="card"><h2>서비스 연결 상태</h2><div className="admin-status"><span>익명 보안 세션</span><span className={`badge ${cloudReady?"badge-green":"badge-gold"}`}>{cloudReady?"연결됨":"임시 모드"}</span></div><div className="admin-status"><span>사용자별 데이터 저장</span><span className={`badge ${cloudReady?"badge-green":"badge-gold"}`}>{cloudReady?"D1 사용":"기기 초안"}</span></div><div className="admin-status"><span>AI 코치</span><span className={`badge ${aiStatus.connected?"badge-green":"badge-gold"}`}>{aiStatus.connected?aiStatus.model||"연결됨":"연결 안 됨"}</span></div></div>
       <div className="card"><h2>현재 사용자 데이터</h2><div className="admin-status"><span>챕터 진행</span><b>{progress}%</b></div><div className="admin-status"><span>서비스 프로젝트</span><b>{plan.projects.length}개</b></div><div className="admin-status"><span>실행과제</span><b>{plan.tasks.length}개</b></div><div className="admin-status"><span>최근 저장</span><b>{plan.updatedAt?new Date(plan.updatedAt).toLocaleString("ko-KR"):"아직 없음"}</b></div></div>
     </div>
     <div className="section-head"><div><h2>상업 운영 설정</h2><p>실제 운영자는 호스팅 환경에서 다음 값을 관리합니다.</p></div></div>
-    <div className="card"><div className="admin-status"><div><b>OPENAI_API_KEY</b><p className="stat-note">서버 전용 비밀키 · 화면과 응답에 노출하지 않음</p></div><span className={`badge ${aiStatus.connected?"badge-green":"badge-gold"}`}>{aiStatus.connected?"설정됨":"미설정"}</span></div><div className="admin-status"><div><b>OPENAI_MODEL</b><p className="stat-note">AI 코치에서 사용할 실제 모델</p></div><span>{aiStatus.model||"gpt-5-mini 기본값"}</span></div><div className="admin-status"><div><b>ADMIN_EMAILS</b><p className="stat-note">운영자 화면을 분리할 때 사용하는 서버 허용목록</p></div><span className="badge badge-blue">서버 관리</span></div></div>
+    <div className="card"><div className="admin-status"><div><b>OPENAI_API_KEY</b><p className="stat-note">서버 전용 비밀키 · 화면과 응답에 노출하지 않음</p></div><span className={`badge ${aiStatus.connected?"badge-green":"badge-gold"}`}>{aiStatus.connected?"설정됨":"미설정"}</span></div><div className="admin-status"><div><b>OPENAI_MODEL</b><p className="stat-note">AI 코치에서 사용할 실제 모델</p></div><span>{aiStatus.model||"gpt-5.6-luna 기본값"}</span></div></div>
+    <div className="card" style={{marginTop:18}}><h2>내 데이터 관리</h2><p className="stat-note">JSON 백업을 먼저 내려받은 뒤 삭제하세요. 익명 세션은 이메일 복구를 지원하지 않습니다.</p><button className="btn btn-danger" disabled={!cloudReady||deleting} onClick={deleteCloudData}>{deleting?"삭제 중…":"이 브라우저의 클라우드 데이터 삭제"}</button></div>
     <div className="notice" style={{marginTop:18}}><span>!</span><div><strong>결제는 아직 받지 않습니다</strong>결제사업자 계약, 상품·환불 정책, 세금·전자상거래 고지, 웹훅 검증이 완료되기 전까지 가격표와 결제 버튼을 공개하지 않는 안전한 상태입니다. <Link href="/privacy">개인정보 안내</Link> · <Link href="/terms">이용 안내</Link></div></div>
   </>;
 }

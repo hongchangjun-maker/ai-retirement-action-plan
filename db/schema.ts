@@ -15,3 +15,10 @@ export const aiUsage = sqliteTable("ai_usage", {
 }, (table) => [
   primaryKey({ columns: [table.userEmail, table.hourBucket] }),
 ]);
+
+export const anonymousSessions = sqliteTable("anonymous_sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  lastSeenAt: text("last_seen_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  expiresAt: text("expires_at").notNull(),
+});

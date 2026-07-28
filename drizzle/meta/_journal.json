@@ -15,6 +15,13 @@
       "when": 1785280982788,
       "tag": "0001_military_paibok",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1785281354048,
+      "tag": "0002_lonely_runaways",
+      "breakpoints": true
     }
   ]
 }
