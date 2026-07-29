@@ -194,7 +194,7 @@ export function PlannerApp() {
   return (
     <div className="app-shell">
       <aside className="sidebar" aria-label="주 메뉴">
-        <div className="brand"><div className="brand-mark">AI</div><div><strong>AI 은퇴 실행계획</strong><small>Retirement Action Planner</small></div></div>
+        <div className="brand"><span className="brand-mark" aria-hidden="true" /><div><strong>AI 은퇴 실행계획</strong><small>두 번째 전성기의 설계도</small></div></div>
         <div className="side-section">MY PLAN</div>
         {navItems.slice(0,6).map(item => (
           <button key={item.view} className={`nav-button ${view===item.view?"active":""}`} onClick={()=>navigate(item.view)}>
@@ -213,7 +213,7 @@ export function PlannerApp() {
 
       <main className="main">
         <header className="topbar">
-          <div className="topbar-title">{view==="chapter" ? `${chapterId}장 · ${currentChapter.phase}` : navItems.find(n=>n.view===view)?.label}</div>
+          <div className="topbar-title"><span className="topbar-mark" aria-hidden="true" /><span>{view==="chapter" ? `${chapterId}장 · ${currentChapter.phase}` : navItems.find(n=>n.view===view)?.label}</span></div>
           <div className="topbar-actions">
             <span className={`badge ${aiStatus.connected?"badge-green":"badge-gold"}`}>AI {aiStatus.connected?"연결됨":"선택 기능"}</span>
             <div className="identity">{cloudReady ? <><b>익명 사용자</b><br/>D1 클라우드 저장</> : <><b>임시 모드</b><br/>이 기기에만 저장</>}</div>
@@ -255,12 +255,17 @@ function Dashboard({ plan, progress, readiness, targetIncome, automation, openCh
   const nextId = chapters.find(c=>!plan.completed.includes(c.id))?.id ?? 20;
   return <>
     <section className="hero">
-      <div className="eyebrow">AI RETIREMENT ACTION PLANNER</div>
-      <h1>막연한 은퇴 희망을<br/>오늘의 실행으로 바꾸세요.</h1>
-      <p>경험과 강점에서 서비스를 찾고, 첫 고객·자동화·구독수익·위험관리까지 연결해 나만의 12개월 AI 은퇴계획을 완성합니다.</p>
-      <div className="hero-actions">
-        <button className="btn btn-gold" onClick={()=>openChapter(nextId)}>{progress ? `${nextId}장 이어서 하기` : "1장부터 시작하기"} →</button>
-        <button className="btn btn-ghost" onClick={()=>navigate("report")}>현재 계획서 보기</button>
+      <div className="hero-copy">
+        <div className="hero-kicker"><span></span> LIFE, DESIGNED FORWARD</div>
+        <h1>은퇴 이후가 아니라,<br/><em>나답게 빛날 다음 장</em>을 준비하세요.</h1>
+        <p>경험과 강점을 AI 서비스로 연결하고, 첫 고객부터 자동화·반복수익·안전한 전환 조건까지 나만의 12개월 실행계획으로 완성합니다.</p>
+        <div className="hero-actions">
+          <button className="btn btn-gold" onClick={()=>openChapter(nextId)}>{progress ? `${nextId}장 이어서 하기` : "나의 계획 시작하기"} <span aria-hidden="true">→</span></button>
+          <button className="btn btn-glass" onClick={()=>navigate("report")}>현재 계획서 보기</button>
+        </div>
+        <div className="hero-proof" aria-label="서비스 특징">
+          <span>20단계 실행 설계</span><span>익명 클라우드 저장</span><span>현실적인 전환 계획</span>
+        </div>
       </div>
     </section>
     <div className="grid grid-4">

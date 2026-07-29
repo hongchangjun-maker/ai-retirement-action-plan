@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
       description: "AI 서비스와 자동화 수익을 설계하는 20단계 실행 플래너",
       images: [new URL("/og.png", base).toString()],
     },
-    icons: { icon: "/favicon.svg" },
+    icons: { icon: "/brand-mark.svg" },
   };
 }
 

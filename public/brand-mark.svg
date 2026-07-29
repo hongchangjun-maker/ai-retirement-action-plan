@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">AI 은퇴 실행계획 브랜드 심볼</title>
+  <defs>
+    <linearGradient id="shell" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#123F4C"/>
+      <stop offset="1" stop-color="#082733"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="18" y1="15" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F8E2A1"/>
+      <stop offset=".48" stop-color="#D9AE52"/>
+      <stop offset="1" stop-color="#B77722"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#shell)"/>
+  <path d="M17 32a15 15 0 0 1 30 0" fill="none" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/>
+  <path d="M14 37c7-3 13-3 19 0s11 3 17 0" fill="none" stroke="#A9D8D3" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M19 46c6-2 11-2 16 .3 4.7 2.2 8.5 2.1 12-.3" fill="none" stroke="#E9F6F3" stroke-width="2.5" stroke-linecap="round" opacity=".9"/>
+  <circle cx="32" cy="28" r="4.5" fill="url(#gold)"/>
+</svg>

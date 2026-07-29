@@ -15,6 +15,7 @@ test("ships the AI retirement planner product surface", async () => {
 
   assert.match(page, /PlannerApp/);
   assert.match(planner, /나의 은퇴 대시보드/);
+  assert.match(planner, /나답게 빛날 다음 장/);
   assert.match(planner, /현재 AI 가이드 기능이 연결되지 않았습니다/);
   assert.match(planner, /JSON 백업/);
   assert.match(planner, /PDF로 인쇄/);
@@ -23,6 +24,8 @@ test("ships the AI retirement planner product surface", async () => {
   assert.match(wrangler, /"binding": "DB"/);
   await access(new URL("dist/server/index.js", root));
   await access(new URL("public/og.png", root));
+  await access(new URL("public/brand-mark.svg", root));
+  await access(new URL("public/images/retirement-ocean-lifestyle.webp", root));
 });
 
 test("keeps AI keys server-side and protects durable writes", async () => {
